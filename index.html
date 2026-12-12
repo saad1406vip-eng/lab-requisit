@@ -394,78 +394,127 @@
 
             printRequisition() {
                 if (this.cart.length === 0) return alert('الطلبية فارغة');
+                const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
                 const now = new Date();
                 const dateStr = now.toLocaleDateString('en-GB');
                 let totalKits = 0, grandTotal = 0;
                 this.cart.forEach(item => { totalKits += parseInt(item.quantity) || 1; grandTotal += this.calculateTotal(item); });
+                const bgUrl = new URL('BG.PNG', location.href).href;
 
-                const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>طلب مخبري</title>
+                const rows = this.cart.map((item, idx) => {
+                    const kits = parseInt(item.quantity) || 1;
+                    const total = this.calculateTotal(item);
+                    return `<tr>
+                <td>${idx + 1}</td>
+                <td class="name">${esc(item.name)}<small>${esc(item.code || '')}</small></td>
+                <td><strong class="dev">${esc(item.device)}</strong></td>
+                <td>${esc(item.govCode || '-')}</td>
+                <td>${esc(item.nupco || '-')}</td>
+                <td>${kits}</td>
+                <td>${esc(item.boxSize || '-')}</td>
+                <td><strong>${total}</strong> ${esc(item.unit || '')}</td>
+            </tr>`;
+                }).join('');
+
+                const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طلب مستهلكات ومواد مخبرية</title>
 <style>
-    @page { size: A4 portrait; margin: 0; } /* الطباعة عمودية */
-    body { 
-        font-family: 'Segoe UI', Tahoma, Arial, sans-serif; 
-        margin: 0; padding: 0; color: #000;
-        background-image: url('BG.PNG'); /* الخلفية العمودية */
-        background-size: 100% 100%;
-        background-repeat: no-repeat;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-    .page-content { padding: 3.5cm 1.5cm 3.5cm 1.5cm; min-height: 100vh; box-sizing: border-box; }
-    .title-container { text-align: center; margin-bottom: 15px; }
-    .title { display: inline-block; background: #0369a1; color: white; padding: 6px 30px; font-size: 16px; font-weight: 700; border-radius: 6px; }
-    .info-bar { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 10px; font-weight: 600; background: rgba(255,255,255,0.8); padding: 5px; border-radius: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 10px; background: rgba(255,255,255,0.9); }
-    th { background: #0369a1; color: white; padding: 6px 2px; text-align: center; border: 1px solid #0369a1; }
-    td { border: 1px solid #999; padding: 4px 2px; text-align: center; }
-    tr:nth-child(even) td { background: #f0f9ff; }
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #fff; color: #000;
+        font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    /* كل صفحة A4 مستقلة بترويستها الكاملة */
+    .page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: #fff;
+        page-break-after: always; break-after: page; }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+    .page > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    /* المساحة الآمنة بين الترويسة والتذييل */
+    .content { position: absolute; top: 43mm; bottom: 38mm; left: 13mm; right: 13mm; overflow: hidden; }
+    .pno { position: absolute; bottom: 31mm; left: 13mm; font-size: 9px; color: #555; }
+    .title-container { text-align: center; margin-bottom: 8px; }
+    .title { display: inline-block; background: #0369a1; color: #fff; padding: 6px 30px; font-size: 16px; font-weight: 700; border-radius: 6px; }
+    .info-bar { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; font-weight: 600; padding: 4px 2px; }
+    .cont { font-size: 11px; font-weight: 700; color: #0369a1; margin-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10px; background: #fff; }
+    th { background: #0369a1; color: #fff; padding: 6px 2px; text-align: center; border: 1px solid #0369a1; }
+    td { border: 1px solid #999; padding: 4px 3px; text-align: center; }
+    tbody tr:nth-child(even) td { background: #f0f9ff; }
     td.name { text-align: right; font-weight: 700; }
-    .total-row td { background: #065f46 !important; color: white !important; font-weight: 700; }
-    .sig-container { display: flex; justify-content: space-between; margin-top: 30px; background: rgba(255,255,255,0.8); padding: 15px; border-radius: 6px; }
-    .sig-box { text-align: center; width: 200px; }
-    .sig-line { border-top: 2px solid #000; margin-top: 35px; padding-top: 5px; font-size: 12px; font-weight: 700; }
+    td.name small { display: block; color: #444; font-weight: 400; }
+    .dev { color: #0369a1; }
+    .total-row td { background: #065f46 !important; color: #fff !important; font-weight: 700; }
+    .sig-container { display: flex; justify-content: space-between; margin-top: 22px; padding: 10px 4px; }
+    .sig-box { text-align: center; width: 31%; }
+    .sig-box b { font-size: 12px; }
+    .sig-line { border-top: 2px solid #000; margin-top: 34px; padding-top: 5px; font-size: 12px; font-weight: 700; }
+    @media screen { body { background: #8a8f98; padding: 10px 0; } .page { margin: 0 auto 10px; box-shadow: 0 2px 10px rgba(0,0,0,.35); } }
+    @media print { body { background: #fff; padding: 0; } .page { margin: 0; box-shadow: none; } }
 </style></head><body>
-<div class="page-content">
-    <div class="title-container"><div class="title">طلب مستهلكات ومواد مخبرية</div></div>
+<template id="tpl-head"><div class="title-container"><div class="title">طلب مستهلكات ومواد مخبرية</div></div>
     <div class="info-bar">
         <div><strong>التاريخ:</strong> ${dateStr}</div>
         <div><strong>عدد البنود:</strong> ${this.cart.length}</div>
-        <div><strong>مقدم الطلب:</strong> ${this.requesterName}</div>
-    </div>
-    <table>
-        <thead><tr>
-            <th width="3%">م</th><th width="25%">اسم الصنف / الكود</th><th width="15%">الجهاز / القسم</th><th width="12%">الرقم الوزاري</th><th width="15%">رقم نوبكو</th><th width="8%">عدد الكت</th><th width="8%">حجم العبوة</th><th width="10%">الإجمالي</th>
-        </tr></thead>
-        <tbody>
-        ${this.cart.map((item, idx) => {
-            const kits = parseInt(item.quantity) || 1;
-            const total = this.calculateTotal(item);
-            return `<tr>
-                <td>${idx + 1}</td>
-                <td class="name">${item.name}<br><small style="color:#444;font-weight:400;">${item.code || ''}</small></td>
-                <td><strong style="color:#0369a1;">${item.device}</strong></td>
-                <td>${item.govCode || '-'}</td>
-                <td>${item.nupco || '-'}</td>
-                <td>${kits}</td>
-                <td>${item.boxSize || '-'}</td>
-                <td><strong>${total}</strong> ${item.unit || ''}</td>
-            </tr>`;
-        }).join('')}
-            <tr class="total-row">
-                <td colspan="5">الإجمالي</td>
-                <td>${totalKits} كت</td><td>-</td><td>${grandTotal}</td>
-            </tr>
-        </tbody>
-    </table>
-    <div class="sig-container">
-        <div class="sig-box"><div style="font-weight:700;font-size:12px;">مقدم الطلب</div><div class="sig-line">${this.requesterName}</div></div>
-        <div class="sig-box"><div style="font-weight:700;font-size:12px;">مدير المختبر</div><div class="sig-line">........................</div></div>
-        <div class="sig-box"><div style="font-weight:700;font-size:12px;">التموين</div><div class="sig-line">........................</div></div>
-    </div>
-</div>
-<script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script>
+        <div><strong>مقدم الطلب:</strong> ${esc(this.requesterName)}</div>
+    </div></template>
+<template id="tpl-thead"><thead><tr>
+    <th width="4%">م</th><th width="25%">اسم الصنف / الكود</th><th width="14%">الجهاز / القسم</th><th width="12%">الرقم الوزاري</th><th width="14%">رقم نوبكو</th><th width="8%">عدد الكت</th><th width="9%">حجم العبوة</th><th width="14%">الإجمالي</th>
+</tr></thead></template>
+<template id="tpl-rows"><table><tbody>${rows}
+    <tr class="total-row"><td colspan="5">الإجمالي</td><td>${totalKits} كت</td><td>-</td><td>${grandTotal}</td></tr>
+</tbody></table></template>
+<template id="tpl-sig"><div class="sig-container">
+    <div class="sig-box"><b>مقدم الطلب</b><div class="sig-line">${esc(this.requesterName)}</div></div>
+    <div class="sig-box"><b>مدير المختبر</b><div class="sig-line">........................</div></div>
+    <div class="sig-box"><b>التموين</b><div class="sig-line">........................</div></div>
+</div></template>
+<script>
+(function () {
+    var BG = ${JSON.stringify(bgUrl)};
+    var pages = [];
+    function tpl(id) { return document.getElementById(id).content.cloneNode(true); }
+    function newPage() {
+        var pg = document.createElement('div'); pg.className = 'page';
+        var img = document.createElement('img'); img.className = 'bg'; img.src = BG; img.alt = '';
+        var c = document.createElement('div'); c.className = 'content';
+        var n = document.createElement('div'); n.className = 'pno';
+        pg.appendChild(img); pg.appendChild(c); pg.appendChild(n);
+        document.body.appendChild(pg); pages.push(pg); return c;
+    }
+    function over(c) { return c.scrollHeight > c.clientHeight + 1; }
+    function newTable(c, continued) {
+        if (continued) { var t = document.createElement('div'); t.className = 'cont'; t.textContent = 'تابع — طلب مستهلكات ومواد مخبرية'; c.appendChild(t); }
+        var table = document.createElement('table');
+        table.appendChild(tpl('tpl-thead'));
+        var tb = document.createElement('tbody'); table.appendChild(tb);
+        c.appendChild(table); return tb;
+    }
+    var rows = Array.prototype.slice.call(tpl('tpl-rows').querySelectorAll('tbody > tr'));
+    var c = newPage(); c.appendChild(tpl('tpl-head'));
+    var tb = newTable(c, false);
+    rows.forEach(function (tr) {
+        tb.appendChild(tr);
+        if (over(c) && tb.children.length > 1) { tb.removeChild(tr); c = newPage(); tb = newTable(c, true); tb.appendChild(tr); }
+    });
+    var sig = tpl('tpl-sig').firstElementChild;
+    c.appendChild(sig);
+    if (over(c)) { c.removeChild(sig); c = newPage(); c.appendChild(sig); }
+    pages.forEach(function (p, i) { p.querySelector('.pno').textContent = 'صفحة ' + (i + 1) + ' من ' + pages.length; });
+
+    // الطباعة بعد تحميل الترويسة في كل الصفحات
+    var imgs = document.querySelectorAll('img.bg'), left = imgs.length, done = false;
+    function go() { if (done) return; done = true; setTimeout(function () { window.print(); }, 300); }
+    Array.prototype.forEach.call(imgs, function (im) {
+        if (im.complete) { if (--left === 0) go(); }
+        else { im.onload = im.onerror = function () { if (--left === 0) go(); }; }
+    });
+    setTimeout(go, 4000);
+})();
+<\/script>
 </body></html>`;
                 const w = window.open('', '_blank');
+                if (!w) return alert('اسمح بفتح النوافذ المنبثقة للطباعة');
                 w.document.write(html); w.document.close();
             },
 
