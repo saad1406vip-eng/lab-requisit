@@ -38,6 +38,12 @@
             backdrop-filter: blur(5px);
         }
         
+        .req-profile { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; background: #fff7ed; border: 1px solid #fdba74; border-radius: 0.75rem; padding: 0.85rem; margin-bottom: 1rem; }
+        .req-profile.ok { background: #f0fdf4; border-color: #86efac; }
+        .req-field { display: flex; flex-direction: column; gap: 0.35rem; }
+        .req-field label { font-size: 0.8rem; font-weight: 700; color: #334155; }
+        .req-field select, .req-field input { width: 100%; padding: 0.6rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; font-size: 0.95rem; background: #fff; font-family: inherit; }
+        @media (max-width: 600px) { .req-profile { grid-template-columns: 1fr; } }
         .btn {
             padding: 0.5rem 1rem; border-radius: 0.5rem;
             font-weight: 600; cursor: pointer;
@@ -290,17 +296,109 @@
             { id: 'cons_10', category: 'مستهلكات عامة', device: 'مستهلكات عامة', name: 'URINE CONTAINER', code: 'VAVA.1248', govCode: '787801248', nupco: '411041120150', rocheCatalog: '-', boxSize: 400, unit: 'علبة' }
         ];
 
+        // ===== قائمة موظفي المختبر (عدّلها عند مباشرة موظف جديد أو انتقال موظف) =====
+        const STAFF_NAMES = [
+            'بدر محمد ماكن القرني',
+            'مسفر عائض محمد القرني',
+            'محمد دخيل الله محمد الغامدي',
+            'محمد خلف أحمد الخثعمي',
+            'محمد سهلان سعد العلياني',
+            'فهد عبدالله محمد القرني',
+            'سلطان محمد دخيل القرني',
+            'محمد سعد عبدالله القرني',
+            'نايف عبدالله محبوب القرني',
+            'حاتم خليفة كرار',
+            'سعد عيد سعيد آل سعد القرني',
+            'حسام سعيد عبدالله القرني',
+            'محمد ناصر محمد القرني',
+            'عبدالرحمن صالح عبدالرحمن القرني',
+            'عبدالعزيز راشد جديع البريدي',
+            'منصور محمد منصور القرني',
+            'نايف محمد عبدالله العلياني',
+            'محمد صالح محمد الخثعمي',
+            'سعد علي سعد القرني'
+        ];
+        // ===== أقسام المختبر =====
+        const LAB_SECTIONS = [
+            'الكيمياء الحيوية والهرمونات',
+            'أمراض الدم',
+            'بنك الدم',
+            'الميكروبيولوجي والطفيليات',
+            'الفيروسات والمناعة (السيرولوجي)',
+            'الاستقبال وسحب العينات',
+            'المختبر (عام)'
+        ];
+        const LAB_HEAD = 'سعد علي سعد القرني';
+        const PROFILE_KEY = 'lab_req_profile_v1';
+        const OTHER = '__other__';
+
         const app = {
             cart: [],
             currentView: 'browse',
             searchQuery: '',
             selectedDevice: 'الكل',
-            requesterName: 'سعد علي سعد القرني',
+            requesterName: '',
+            requesterSection: '',
+            requesterPick: '',
             requesterTitle: 'رئيس قسم المختبرات',
             department: 'مختبر مستشفى سبت العلاية العام',
             notes: '',
 
-            init() { this.loadCart(); this.render(); },
+            init() { this.loadProfile(); this.loadCart(); this.render(); },
+
+            loadProfile() {
+                try {
+                    const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+                    this.requesterName = p.name || '';
+                    this.requesterSection = p.section || '';
+                    this.requesterPick = p.name ? (STAFF_NAMES.includes(p.name) ? p.name : OTHER) : '';
+                } catch (e) {}
+            },
+
+            saveProfile() {
+                try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: this.requesterName, section: this.requesterSection })); } catch (e) {}
+            },
+
+            pickRequester(v) {
+                this.requesterPick = v;
+                this.requesterName = (v && v !== OTHER) ? v : '';
+                this.saveProfile(); this.render();
+                if (v === OTHER) setTimeout(() => { const i = document.getElementById('reqOther'); if (i) i.focus(); }, 50);
+            },
+
+            setOtherName(v) { this.requesterName = v.trim(); this.saveProfile(); },
+
+            pickSection(v) { this.requesterSection = v; this.saveProfile(); this.render(); },
+
+            profileReady() {
+                if (!this.requesterName) { alert('اختر اسم معد الطلبية أولاً'); return false; }
+                if (!this.requesterSection) { alert('اختر القسم أولاً'); return false; }
+                return true;
+            },
+
+            renderProfile() {
+                const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                const ok = this.requesterName && this.requesterSection;
+                return `
+                <div class="req-profile ${ok ? 'ok' : ''}">
+                    <div class="req-field">
+                        <label>👤 معد الطلبية</label>
+                        <select onchange="app.pickRequester(this.value)">
+                            <option value="" ${!this.requesterPick ? 'selected' : ''} disabled>— اختر اسمك —</option>
+                            ${STAFF_NAMES.map(n => `<option value="${esc(n)}" ${this.requesterPick === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+                            <option value="${OTHER}" ${this.requesterPick === OTHER ? 'selected' : ''}>✏️ اسم آخر (كتابة)</option>
+                        </select>
+                        ${this.requesterPick === OTHER ? `<input id="reqOther" type="text" placeholder="اكتب الاسم الثلاثي" value="${esc(this.requesterName)}" oninput="app.setOtherName(this.value)">` : ''}
+                    </div>
+                    <div class="req-field">
+                        <label>🏷️ القسم</label>
+                        <select onchange="app.pickSection(this.value)">
+                            <option value="" ${!this.requesterSection ? 'selected' : ''} disabled>— اختر القسم —</option>
+                            ${LAB_SECTIONS.map(sct => `<option value="${esc(sct)}" ${this.requesterSection === sct ? 'selected' : ''}>${esc(sct)}</option>`).join('')}
+                        </select>
+                    </div>
+                </div>`;
+            },
 
             loadCart() {
                 const saved = localStorage.getItem('lab_cart_v3');
@@ -375,7 +473,7 @@
 
             buildOrderText() {
                 const now = new Date();
-                let text = `*طلب مستهلكات ومواد مخبرية*\n📍 ${this.department}\n👤 ${this.requesterName}\n📅 ${now.toLocaleDateString('ar-SA')}\n━━━━━━━━━━━━━━━━━━━━\n\n`;
+                let text = `*طلب مستهلكات ومواد مخبرية*\n📍 ${this.department} — ${this.requesterSection}\n👤 ${this.requesterName}\n📅 ${now.toLocaleDateString('ar-SA')}\n━━━━━━━━━━━━━━━━━━━━\n\n`;
                 let totalKits = 0;
                 this.cart.forEach((item, idx) => {
                     const kits = parseInt(item.quantity) || 1;
@@ -389,11 +487,13 @@
 
             shareWhatsApp() {
                 if (this.cart.length === 0) return alert('الطلبية فارغة');
+                if (!this.profileReady()) return;
                 window.open(`https://wa.me/?text=${encodeURIComponent(this.buildOrderText())}`, '_blank');
             },
 
             printRequisition() {
                 if (this.cart.length === 0) return alert('الطلبية فارغة');
+                if (!this.profileReady()) return;
                 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
                 const now = new Date();
                 const dateStr = now.toLocaleDateString('en-GB');
@@ -448,15 +548,16 @@
     .sig-container { display: flex; justify-content: space-between; margin-top: 22px; padding: 10px 4px; }
     .sig-box { text-align: center; width: 31%; }
     .sig-box b { font-size: 12px; }
-    .sig-line { border-top: 2px solid #000; margin-top: 34px; padding-top: 5px; font-size: 12px; font-weight: 700; }
+    .sig-line { border-top: 2px solid #000; margin-top: 30px; padding-top: 5px; font-size: 12px; font-weight: 700; }
+    .sig-sub { margin-top: 12px; font-size: 11px; color: #333; }
     @media screen { body { background: #8a8f98; padding: 10px 0; } .page { margin: 0 auto 10px; box-shadow: 0 2px 10px rgba(0,0,0,.35); } }
     @media print { body { background: #fff; padding: 0; } .page { margin: 0; box-shadow: none; } }
 </style></head><body>
 <template id="tpl-head"><div class="title-container"><div class="title">طلب مستهلكات ومواد مخبرية</div></div>
     <div class="info-bar">
         <div><strong>التاريخ:</strong> ${dateStr}</div>
+        <div><strong>القسم:</strong> ${esc(this.requesterSection)}</div>
         <div><strong>عدد البنود:</strong> ${this.cart.length}</div>
-        <div><strong>مقدم الطلب:</strong> ${esc(this.requesterName)}</div>
     </div></template>
 <template id="tpl-thead"><thead><tr>
     <th width="4%">م</th><th width="25%">اسم الصنف / الكود</th><th width="14%">الجهاز / القسم</th><th width="12%">الرقم الوزاري</th><th width="14%">رقم نوبكو</th><th width="8%">عدد الكت</th><th width="9%">حجم العبوة</th><th width="14%">الإجمالي</th>
@@ -465,9 +566,9 @@
     <tr class="total-row"><td colspan="5">الإجمالي</td><td>${totalKits} كت</td><td>-</td><td>${grandTotal}</td></tr>
 </tbody></table></template>
 <template id="tpl-sig"><div class="sig-container">
-    <div class="sig-box"><b>مقدم الطلب</b><div class="sig-line">${esc(this.requesterName)}</div></div>
-    <div class="sig-box"><b>مدير المختبر</b><div class="sig-line">........................</div></div>
-    <div class="sig-box"><b>التموين</b><div class="sig-line">........................</div></div>
+    <div class="sig-box"><b>الموظف معد الطلبية</b><div class="sig-line">${esc(this.requesterName)}</div><div class="sig-sub">التوقيع: ....................</div></div>
+    <div class="sig-box"><b>رئيس قسم المختبر</b><div class="sig-line">${esc(LAB_HEAD)}</div><div class="sig-sub">التوقيع: ....................</div></div>
+    <div class="sig-box"><b>موظف التموين</b><div class="sig-line">........................</div><div class="sig-sub">التوقيع: ....................</div></div>
 </div></template>
 <script>
 (function () {
@@ -536,6 +637,7 @@
 
                 <div class="container" style="padding: 1rem 0;">
                     <div class="card">
+                        ${this.renderProfile()}
                         ${this.currentView === 'cart' ? this.renderCart() : this.renderBrowse()}
                     </div>
                 </div>
